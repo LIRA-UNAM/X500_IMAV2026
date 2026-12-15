@@ -28,6 +28,7 @@ setup(
             'aruco_detector = vision.aruco_detector:main',
             'yaml_coord = vision.yaml_coord:main',
             'camera_calibration = vision.camera_calibration:main',
+            'aruco_mcl = vision.aruco_mcl:main',
 
         ],
     },

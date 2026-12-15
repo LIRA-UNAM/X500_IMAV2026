@@ -24,7 +24,7 @@ setup(
     entry_points={
         'console_scripts': [
             'mcl_node = particle_filter.mcl_node:main',
-            'delta_2d = particle_filter.delta_2d:main',
+            'delta = particle_filter.delta:main',
             'map_node = particle_filter.map:main', 
         ],
     },
