@@ -18,18 +18,14 @@ def generate_launch_description():
     # Terminal externa llamada "orbbec" para la cámara Gemini 330
     orbbec_terminal = ExecuteProcess(
         cmd=[
-            'gnome-terminal',
-            '--title=orbbec',
-            '--',
             'bash',
-            '-ic',
+            '-c',
             (
                 'conda deactivate 2>/dev/null || true; '
                 'cd ~/X500_IMAV2026/imav_mission_ws/ && '
                 'source install/setup.bash && '
                 'source vision_env/bin/activate && '
-                'ros2 launch orbbec_camera gemini_330_series.launch.py; '
-                'exec bash'
+                'exec ros2 launch orbbec_camera gemini_330_series.launch.py; '
             )
         ],
         output='screen'
@@ -70,7 +66,7 @@ def generate_launch_description():
         micro_ros_agent,
         orbbec_terminal,
         TimerAction(period=7.0, actions=[node_hardware]),
-        TimerAction(period=9.0, actions=[node_rviz]),
+        TimerAction(period=11.0, actions=[node_rviz]),
         TimerAction(period=10.5, actions=[node_delta]),
-        TimerAction(period=12.0, actions=[node_aruco])
+        TimerAction(period=9.0, actions=[node_aruco])
     ])
