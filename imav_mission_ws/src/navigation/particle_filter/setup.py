@@ -25,7 +25,8 @@ setup(
         'console_scripts': [
             'mcl_node = particle_filter.mcl_node:main',
             'delta = particle_filter.delta:main',
-            'map_node = particle_filter.map:main', 
+            'map_node = particle_filter.map:main',
+            'lira_viz = particle_filter.lira_viz:main',  
         ],
     },
 )
