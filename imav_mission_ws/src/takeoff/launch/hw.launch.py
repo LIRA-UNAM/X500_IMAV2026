@@ -62,11 +62,19 @@ def generate_launch_description():
         output='screen'
     )
 
+    # Node 5: Particle filter
+    node_pf = Node(
+        package='particle_filter',
+        executable='particle_filter',
+        name='particle_filter'
+    )
+
     return LaunchDescription([
         micro_ros_agent,
         orbbec_terminal,
         TimerAction(period=7.0, actions=[node_hardware]),
         TimerAction(period=11.0, actions=[node_rviz]),
         TimerAction(period=10.5, actions=[node_delta]),
-        TimerAction(period=9.0, actions=[node_aruco])
+        TimerAction(period=9.0, actions=[node_aruco]),
+        TimerAction(period=10.7, actions=[node_pf]),
     ])

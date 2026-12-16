@@ -117,7 +117,7 @@ class OdomToTFNode(Node):
         t.header.stamp.sec     = int(stamp_ns // 1_000_000_000)
         t.header.stamp.nanosec = int(stamp_ns  % 1_000_000_000)
 
-        t.header.frame_id = 'map'
+        t.header.frame_id = 'puamas_map'
         t.child_frame_id = 'base_link'
 
         t.transform.translation.x = float(self.x_)
