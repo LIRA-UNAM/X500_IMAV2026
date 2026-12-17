@@ -12,6 +12,7 @@
   <depend>geometry_msgs</depend>
   <depend>cv_bridge</depend>
   <depend>python3-opencv</depend>
+  <depend>pumas_vision_msgs</depend>
 
   <test_depend>ament_copyright</test_depend>
   <test_depend>ament_flake8</test_depend>

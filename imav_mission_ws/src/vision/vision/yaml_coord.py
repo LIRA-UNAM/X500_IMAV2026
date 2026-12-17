@@ -72,13 +72,13 @@ class YamlCoord(Node):
             yaml.dump(yaml_content, f, default_flow_style=False, sort_keys=False)
         self.get_logger().info(f'Coordenadas guardadas en {self.yaml_file}')
 
-    def main(args=None):
-        rclpy.init(args=args)
-        node = YamlCoord()
-        rclpy.spin(node)
-        node.save_yaml()
-        node.destroy_node()
-        rclpy.shutdown()
+def main(args=None):
+    rclpy.init(args=args)
+    node = YamlCoord()
+    rclpy.spin(node)
+    node.save_yaml()
+    node.destroy_node()
+    rclpy.shutdown()
 
-    if __name__ == '__main__':
-        main()
+if __name__ == '__main__':
+    main()

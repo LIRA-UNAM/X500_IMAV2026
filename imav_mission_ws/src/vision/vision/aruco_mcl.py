@@ -9,7 +9,7 @@ from cv_bridge import CvBridge
 from sensor_msgs.msg import Image, CameraInfo
 from geometry_msgs.msg import PoseArray, Pose
 from std_msgs.msg import Header
-
+from pumas_vision_msgs.msg import VisionObjectArray, VisionObject
 class ArucoDetector(Node):
     def __init__(self):
         super().__init__('aruco_detector')
@@ -58,7 +58,7 @@ class ArucoDetector(Node):
         self.create_subscription(CameraInfo, caminfo_topic, self.camera_info_cb, 10)
 
         # Publicadores
-        self.pose_pub = self.create_publisher(PoseArray, 'aruco/poses', 10)
+        self.pose_pub = self.create_publisher(VisionObjectArray, 'aruco/detected_landmarks', 10)
         self.anno_pub = self.create_publisher(Image, 'aruco/image_annotated', 10)
 
         self.get_logger().info(f'Escuchando imagen en: {img_topic}')
@@ -86,7 +86,10 @@ class ArucoDetector(Node):
             corners, ids, _ = cv2.aruco.detectMarkers(frame, self.aruco_dict, parameters=self.aruco_params)
 
         annotated = frame.copy()
-        poses_msg = PoseArray()
+        # poses_msg = PoseArray()
+        # poses_msg.header = Header(stamp=msg.header.stamp, frame_id=msg.header.frame_id or 'camera_color_optical_frame')
+
+        poses_msg = VisionObjectArray()
         poses_msg.header = Header(stamp=msg.header.stamp, frame_id=msg.header.frame_id or 'camera_color_optical_frame')
 
         if ids is not None and len(ids) > 0:
@@ -124,7 +127,11 @@ class ArucoDetector(Node):
                         pose.orientation.y = qy
                         pose.orientation.z = qz
                         pose.orientation.w = qw
-                        poses_msg.poses.append(pose)
+                        vision_obj = VisionObject(
+                            id=str(ids[i][0]),
+                            pose=pose
+                        )
+                        poses_msg.objs.append(vision_obj)
 
                         # Log distancia
                         dist = float(np.linalg.norm(tvec))
