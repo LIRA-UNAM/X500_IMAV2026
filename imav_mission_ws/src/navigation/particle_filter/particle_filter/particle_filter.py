@@ -37,7 +37,28 @@ def yaw_to_quaternion(yaw: float) -> Quaternion:
     q.w = math.cos(yaw / 2.0)
     return q
 
+def predict(particles, landmarks):
+    predictions = []
+    
+    for x, y, z, theta in particles:
+        obs = {}
+        for lm in landmarks:
+            dx = lm['x'] - x
+            dy = lm['y'] - y
+            dz = lm['z'] - z
 
+            d_xy = math.hypot(dx, dy)
+            r = math.hypot(d_xy, dz)
+
+            pan = math.atan2(dy, dx) - theta
+            pan = math.atan2(math.sin(pan), math.cos(pan))  # normaliza a [-pi, pi]
+            tilt = math.atan2(dz, d_xy)
+
+            obs[lm['id']] = (r, pan, tilt)
+        predictions.append(obs)
+        
+    return predictions
+        
 class ParticleFilterNode(Node):
 
     def __init__(self):
@@ -75,6 +96,7 @@ class ParticleFilterNode(Node):
 
         # Inicializar nube de partículas y publicar todo periódicamente para RViz
         self.init_particles()
+        self.predictions = predict(self.particles, self.landmarks)
         self.pub_timer = self.create_timer(0.5, self.publish_all)
 
         self.get_logger().info(
