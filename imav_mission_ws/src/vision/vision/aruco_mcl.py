@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import math
 import rclpy
 from rclpy.node import Node
 
@@ -60,6 +61,7 @@ class ArucoDetector(Node):
 
         # Publicadores
         self.pose_pub = self.create_publisher(VisionObjectArray, 'aruco/detected_landmarks', 10)
+        self.spherical_pub = self.create_publisher(VisionObjectArray, 'aruco/spherical_landmarks', 10)
         self.anno_pub = self.create_publisher(Image, 'aruco/image_annotated', 10)
 
         self.get_logger().info(f'Escuchando imagen en: {img_topic}')
@@ -91,6 +93,7 @@ class ArucoDetector(Node):
             frame_id=msg.header.frame_id or 'camera_color_optical_frame'
         )
         poses_msg = VisionObjectArray()
+        spherical_msg = VisionObjectArray()
 
         if ids is not None and len(ids) > 0:
             cv2.aruco.drawDetectedMarkers(annotated, corners, ids)
@@ -105,14 +108,19 @@ class ArucoDetector(Node):
                 ], dtype=np.float32)
 
                 for i in range(len(ids)):
-                    if ids[i][0] != 5:
-                        continue
+                    marker_id = int(ids[i][0])
+
+                    # Descomenta si solo quieres probar con el marcador 5:
+                    # if marker_id != 5:
+                    #     continue
+
                     success, rvec, tvec = cv2.solvePnP(
                         obj_points, corners[i][0], self.K, self.D, flags=cv2.SOLVEPNP_IPPE_SQUARE
                     )
                     if success:
                         cv2.drawFrameAxes(annotated, self.K, self.D, rvec, tvec, self.marker_size * 0.5)
 
+                        # 1. Pose cartesiana original (camera_color_optical_frame)
                         pose = Pose()
                         pose.position.x = float(tvec[0][0])
                         pose.position.y = float(tvec[1][0])
@@ -124,26 +132,63 @@ class ArucoDetector(Node):
                         pose.orientation.z = qz
                         pose.orientation.w = qw
 
-                        vision_obj = VisionObject(
-                            header=frame_header,
-                            id=str(ids[i][0]),
-                            pose=pose
+                        poses_msg.objs.append(
+                            VisionObject(
+                                header=frame_header,
+                                id=str(marker_id),
+                                pose=pose
+                            )
                         )
-                        poses_msg.objs.append(vision_obj)
 
-                        dist = float(np.linalg.norm(tvec))
+                        # 2. Coordenadas esféricas (r, pan, tilt) para el filtro de partículas
+                        r, pan, tilt = self.tvec_to_spherical(tvec)
+
+                        spherical_pose = Pose()
+                        spherical_pose.position.x = r
+                        spherical_pose.position.y = pan
+                        spherical_pose.position.z = tilt
+                        spherical_pose.orientation.w = 1.0
+
+                        spherical_msg.objs.append(
+                            VisionObject(
+                                header=frame_header,
+                                id=f'aruco{marker_id}',
+                                pose=spherical_pose
+                            )
+                        )
+
                         self.get_logger().info(
-                            f'ID: {ids[i][0]} | Dist: {dist:.2f} m | XYZ=[{tvec[0][0]:.2f}, {tvec[1][0]:.2f}, {tvec[2][0]:.2f}]'
+                            f'ID: aruco{marker_id} | r={r:.2f} m | '
+                            f'pan={pan:.3f} rad ({math.degrees(pan):.1f}°) | '
+                            f'tilt={tilt:.3f} rad ({math.degrees(tilt):.1f}°)'
                         )
             else:
                 self.get_logger().warn('Sin intrínsecos o marker_size inválido: no se estima pose.')
 
-        # Publicar VisionObjectArray (si hay)
+        # Publicar poses cartesianas y esféricas (si hubo detecciones)
         if poses_msg.objs:
             self.pose_pub.publish(poses_msg)
+        if spherical_msg.objs:
+            self.spherical_pub.publish(spherical_msg)
 
         # Publicar imagen anotada
         self.anno_pub.publish(self.bridge.cv2_to_imgmsg(annotated, encoding='bgr8'))
+
+    @staticmethod
+    def tvec_to_spherical(tvec):
+        """Convierte tvec [x, y, z] en camera_color_optical_frame a (r, pan, tilt).
+
+        Optical frame: +X derecha, +Y abajo, +Z adelante.
+        Salida compatible con ROS body frame:
+          r    [m]   : distancia 3D al marcador
+          pan  [rad] : ángulo horizontal en [-pi, pi] (+ izquierda, - derecha)
+          tilt [rad] : ángulo vertical en [-pi/2, pi/2] (+ arriba, - abajo)
+        """
+        x, y, z = map(float, np.ravel(tvec))
+        r = math.sqrt(x * x + y * y + z * z)
+        pan = math.atan2(-x, z)
+        tilt = math.atan2(-y, math.hypot(x, z))
+        return r, pan, tilt
 
     @staticmethod
     def rodrigues_to_quaternion(rvec):
