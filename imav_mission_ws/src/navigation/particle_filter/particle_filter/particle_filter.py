@@ -97,11 +97,27 @@ class ParticleFilterNode(Node):
         # Inicializar nube de partículas y publicar todo periódicamente para RViz
         self.init_particles()
         self.predictions = predict(self.particles, self.landmarks)
+        self.log_predictions(max_particles=1)
         self.pub_timer = self.create_timer(0.5, self.publish_all)
 
         self.get_logger().info(
             f'Nube inicializada con {self.num_particles} partículas en "{self.frame_id}".'
         )
+
+    def log_predictions(self, max_particles: int = 3):
+        for i in range(min(max_particles, len(self.particles))):
+            x, y, z, theta = self.particles[i]
+            lines = [
+                f'\nPartícula {i} | pose=({x:.2f}, {y:.2f}, {z:.2f}) '
+                f'theta={theta:.3f} rad'
+            ]
+            for lm_id, (r, pan, tilt) in self.predictions[i].items():
+                lines.append(
+                    f'  {lm_id}: r={r:.2f} m | '
+                    f'pan={pan:.3f} rad | '
+                    f'tilt={tilt:.3f} rad'
+                )
+            self.get_logger().info('\n'.join(lines))
 
     def read_yaml(self, config_file: str):
         with open(config_file, 'r') as file:

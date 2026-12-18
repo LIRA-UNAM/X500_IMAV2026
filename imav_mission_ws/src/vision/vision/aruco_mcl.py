@@ -7,9 +7,11 @@ import numpy as np
 
 from cv_bridge import CvBridge
 from sensor_msgs.msg import Image, CameraInfo
-from geometry_msgs.msg import PoseArray, Pose
+from geometry_msgs.msg import Pose
 from std_msgs.msg import Header
 from pumas_vision_msgs.msg import VisionObjectArray, VisionObject
+
+
 class ArucoDetector(Node):
     def __init__(self):
         super().__init__('aruco_detector')
@@ -44,7 +46,6 @@ class ArucoDetector(Node):
             self.detector = cv2.aruco.ArucoDetector(self.aruco_dict, self.aruco_params)
         else:
             self.detector = None
-
 
         # Bridge
         self.bridge = CvBridge()
@@ -82,21 +83,19 @@ class ArucoDetector(Node):
         if self.detector is not None:
             corners, ids, _ = self.detector.detectMarkers(frame)
         else:
-            # Detectar marcadores
             corners, ids, _ = cv2.aruco.detectMarkers(frame, self.aruco_dict, parameters=self.aruco_params)
 
         annotated = frame.copy()
-        # poses_msg = PoseArray()
-        # poses_msg.header = Header(stamp=msg.header.stamp, frame_id=msg.header.frame_id or 'camera_color_optical_frame')
-
+        frame_header = Header(
+            stamp=msg.header.stamp,
+            frame_id=msg.header.frame_id or 'camera_color_optical_frame'
+        )
         poses_msg = VisionObjectArray()
-        poses_msg.header = Header(stamp=msg.header.stamp, frame_id=msg.header.frame_id or 'camera_color_optical_frame')
 
         if ids is not None and len(ids) > 0:
             cv2.aruco.drawDetectedMarkers(annotated, corners, ids)
 
             if self.K is not None and self.D is not None and self.marker_size > 0:
-                # Definir las 4 esquinas 3D del marcador en el mundo real
                 half = self.marker_size / 2.0
                 obj_points = np.array([
                     [-half,  half, 0],
@@ -108,15 +107,12 @@ class ArucoDetector(Node):
                 for i in range(len(ids)):
                     if ids[i][0] != 5:
                         continue
-                    # Nuevo cálculo de Pose usando solvePnP en lugar de estimatePoseSingleMarkers
                     success, rvec, tvec = cv2.solvePnP(
                         obj_points, corners[i][0], self.K, self.D, flags=cv2.SOLVEPNP_IPPE_SQUARE
                     )
                     if success:
-                        # Dibuja ejes (longitud ~ mitad del marcador)
                         cv2.drawFrameAxes(annotated, self.K, self.D, rvec, tvec, self.marker_size * 0.5)
 
-                        # Pose ROS
                         pose = Pose()
                         pose.position.x = float(tvec[0][0])
                         pose.position.y = float(tvec[1][0])
@@ -127,13 +123,14 @@ class ArucoDetector(Node):
                         pose.orientation.y = qy
                         pose.orientation.z = qz
                         pose.orientation.w = qw
+
                         vision_obj = VisionObject(
+                            header=frame_header,
                             id=str(ids[i][0]),
                             pose=pose
                         )
                         poses_msg.objs.append(vision_obj)
 
-                        # Log distancia
                         dist = float(np.linalg.norm(tvec))
                         self.get_logger().info(
                             f'ID: {ids[i][0]} | Dist: {dist:.2f} m | XYZ=[{tvec[0][0]:.2f}, {tvec[1][0]:.2f}, {tvec[2][0]:.2f}]'
@@ -141,8 +138,8 @@ class ArucoDetector(Node):
             else:
                 self.get_logger().warn('Sin intrínsecos o marker_size inválido: no se estima pose.')
 
-        # Publicar PoseArray (si hay)
-        if poses_msg.poses:
+        # Publicar VisionObjectArray (si hay)
+        if poses_msg.objs:
             self.pose_pub.publish(poses_msg)
 
         # Publicar imagen anotada
@@ -151,13 +148,13 @@ class ArucoDetector(Node):
     @staticmethod
     def rodrigues_to_quaternion(rvec):
         R, _ = cv2.Rodrigues(rvec.astype(np.float64))
-        # Conversión a cuaternión (w last)
-        tr = R[0,0] + R[1,1] + R[2,2]
+        tr = R[0, 0] + R[1, 1] + R[2, 2]
         qw = np.sqrt(max(0.0, 1.0 + tr)) / 2.0
-        qx = (R[2,1] - R[1,2]) / (4.0 * qw + 1e-12)
-        qy = (R[0,2] - R[2,0]) / (4.0 * qw + 1e-12)
-        qz = (R[1,0] - R[0,1]) / (4.0 * qw + 1e-12)
+        qx = (R[2, 1] - R[1, 2]) / (4.0 * qw + 1e-12)
+        qy = (R[0, 2] - R[2, 0]) / (4.0 * qw + 1e-12)
+        qz = (R[1, 0] - R[0, 1]) / (4.0 * qw + 1e-12)
         return float(qx), float(qy), float(qz), float(qw)
+
 
 def main(args=None):
     rclpy.init(args=args)
@@ -165,6 +162,7 @@ def main(args=None):
     rclpy.spin(node)
     node.destroy_node()
     rclpy.shutdown()
+
 
 if __name__ == '__main__':
     main()
